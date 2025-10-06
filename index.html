@@ -1,0 +1,900 @@
+<!doctype html>
+<!--
+  index.html
+
+  Responsive Bookstore Management Dashboard (single-file).
+  - HTML/CSS/JS (Vanilla) only
+  - Header with theme toggle
+  - Statistic cards, inventory table, log panel
+  - Start/Pause simulation button that emits mock events
+  - Responsive, modern design using CSS Grid & Flexbox
+
+  This file is ready to be connected to a backend that emits JSON updates.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Bookstore MAS Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+      /* -------------------------
+         Base tokens & resets
+         ------------------------- */
+      :root{
+        --bg: #f6f8fb;
+        --card: #ffffff;
+        --muted: #6b7280;
+        --accent: #6c8ef5;
+        --accent-2: #8dd3ff;
+        --accent-3: #b091ff;
+        --success: #34d399;
+        --danger: #fb7185;
+        --glass: rgba(255,255,255,0.6);
+        --shadow: 0 6px 30px rgba(20,30,60,0.08);
+        --radius: 14px;
+        --glass-2: rgba(255,255,255,0.85);
+        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      }
+
+      /* Dark theme tokens */
+      :root[data-theme='dark']{
+        --bg: #0b1220;
+        --card: #0f1724;
+        --muted: #9ca3af;
+        --accent: #8aa4ff;
+        --success: #34d399;
+        --danger: #fb7185;
+        --glass: rgba(255,255,255,0.04);
+        --shadow: 0 8px 24px rgba(2,6,23,0.6);
+      }
+
+      *{box-sizing:border-box}
+      html,body{height:100%}
+      body{
+        margin:0;
+        background:radial-gradient(1200px 400px at 10% 10%, rgba(108,142,245,0.08), transparent),
+                    radial-gradient(900px 300px at 90% 80%, rgba(137,209,255,0.06), transparent),
+                    linear-gradient(180deg,var(--bg), #e9eefc 200%);
+        color: #0f1724;
+        -webkit-font-smoothing:antialiased;
+        -moz-osx-font-smoothing:grayscale;
+        padding:20px;
+      }
+      :root[data-theme='dark'] body{color:#e6eef9}
+
+      /* -------------------------
+         Layout
+         ------------------------- */
+      .dashboard{
+        max-width:1240px;
+        margin:0 auto;
+        display:grid;
+        grid-template-columns: 1fr 380px;
+        gap:22px;
+        align-items:start;
+      }
+
+      header.app-header{
+        grid-column:1/-1;
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:16px;
+        margin-bottom:6px;
+      }
+
+      .brand{
+        display:flex;align-items:center;gap:12px
+      }
+      .logo{
+        width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent-2));
+        box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;color:white;font-weight:800;font-size:18px
+      }
+
+      /* Top controls */
+      .controls{display:flex;gap:12px;align-items:center}
+      .theme-toggle{background:var(--card);border-radius:999px;padding:6px 10px;display:inline-flex;align-items:center;gap:8px;box-shadow:var(--shadow);cursor:pointer}
+      .btn{background:var(--accent);color:white;padding:8px 12px;border-radius:10px;border:none;cursor:pointer;box-shadow:var(--shadow);font-weight:600}
+      .btn.secondary{background:transparent;border:1px solid rgba(0,0,0,0.06);color:var(--muted)}
+
+      /* Content area: left column (main) */
+      .main{
+        background:transparent;
+        display:flex;flex-direction:column;gap:16px
+      }
+
+      /* Stat cards */
+      .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .card{background:linear-gradient(180deg,var(--glass-2),var(--card));padding:16px;border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
+      .card .title{font-size:13px;color:var(--muted)}
+      .card .value{font-size:20px;font-weight:700}
+
+    /* Tabs */
+    .tabbar{display:flex;gap:8px;margin-top:12px;margin-bottom:12px}
+    .tab{padding:8px 12px;border-radius:10px;background:transparent;border:1px solid rgba(0,0,0,0.04);cursor:pointer;color:var(--muted)}
+    .tab.active{background:linear-gradient(90deg,var(--accent),var(--accent-3));color:white;border-color:transparent}
+    .hidden{display:none}
+
+      /* Inventory + table */
+  .panel{background:linear-gradient(180deg,var(--glass-2),var(--card));padding:14px;border-radius:var(--radius);box-shadow:var(--shadow)}
+      .panel h3{margin:0 0 12px 0}
+
+    /* Inventory overview cards */
+    .inventory-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:12px}
+    .inventory-card{background:linear-gradient(180deg,rgba(255,255,255,0.6),var(--card));padding:10px;border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px;cursor:pointer}
+    .inventory-card .title{font-weight:700}
+    .inventory-card .meta{font-size:12px;color:var(--muted)}
+    .inventory-card .qty{font-weight:700}
+
+      table{width:100%;border-collapse:collapse;font-size:14px}
+      thead th{text-align:left;padding:8px;color:var(--muted);font-weight:600}
+      tbody td{padding:10px;border-top:1px solid rgba(0,0,0,0.04)}
+      .status-low{color:var(--danger);font-weight:700}
+      .status-ok{color:var(--success);font-weight:700}
+
+      /* Right column: log panel */
+      .sidebar{position:sticky;top:20px;display:flex;flex-direction:column;gap:12px}
+  .log{height:520px;overflow:auto;padding:12px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02));border-radius:var(--radius);backdrop-filter:blur(6px)}
+      .log-entry{padding:8px;border-radius:8px;margin-bottom:8px;font-size:13px}
+      .log-entry.info{background:rgba(108,142,245,0.06);color:var(--accent)}
+      .log-entry.warn{background:rgba(251,113,133,0.06);color:var(--danger)}
+      .log-entry.success{background:rgba(52,211,153,0.06);color:var(--success)}
+
+      /* Controls row */
+  .controls-row{display:flex;gap:8px;align-items:center}
+
+  /* visual progress bar for steps */
+  .progress{height:10px;background:rgba(0,0,0,0.06);border-radius:999px;overflow:hidden}
+  .progress > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-3));transition:width 0.24s}
+
+      /* Responsive rules */
+      @media (max-width:1000px){
+        .dashboard{grid-template-columns:1fr;}
+        .stats{grid-template-columns:repeat(2,1fr)}
+        .log{height:320px}
+      }
+      @media (max-width:600px){
+        body{padding:12px}
+        .stats{grid-template-columns:1fr}
+      }
+    </style>
+  </head>
+  <body>
+    <div class="dashboard" id="app-root">
+      <!-- Header -->
+      <header class="app-header" role="banner">
+        <div class="brand">
+          <div class="logo" aria-hidden>BS</div>
+          <div>
+            <div style="font-weight:700;font-size:18px">Bookstore MAS</div>
+            <div style="font-size:12px;color:var(--muted)">Ontology-based Multi-Agent Simulation</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <!-- Theme toggle (light/dark) -->
+          <button id="themeToggle" class="theme-toggle" aria-pressed="false" title="Toggle theme">
+            <span id="themeIcon">🌞</span>
+            <span style="font-weight:600">Light</span>
+          </button>
+
+          <!-- Live clock -->
+          <div id="liveClock" style="font-size:13px;color:var(--muted);padding:6px 10px;border-radius:8px;background:var(--card);box-shadow:var(--shadow);margin-left:8px">--</div>
+
+          <!-- Start/Pause simulation -->
+          <div class="controls-row">
+            <button id="startBtn" type="button" class="btn">Start</button>
+            <button id="pauseBtn" type="button" class="btn secondary">Pause</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main column -->
+      <main class="main" role="main">
+        <!-- Statistic cards -->
+        <section class="stats" aria-label="Statistics">
+          <div class="card">
+            <div class="title">Total Books</div>
+            <div id="statBooks" class="value">0</div>
+          </div>
+          <div class="card">
+            <div class="title">Customers</div>
+            <div id="statCustomers" class="value">0</div>
+          </div>
+          <div class="card">
+            <div class="title">Employees</div>
+            <div id="statEmployees" class="value">0</div>
+          </div>
+          <div class="card">
+            <div class="title">Total Sales</div>
+            <div id="statSales" class="value">0</div>
+          </div>
+        </section>
+
+        <!-- Tab bar -->
+        <div class="tabbar" role="tablist" aria-label="Main tabs">
+          <button class="tab active" data-tab="dashboard">Dashboard</button>
+          <button class="tab" data-tab="inventory">Inventory</button>
+          <button class="tab" data-tab="customers">Customers</button>
+          <button class="tab" data-tab="employees">Employees</button>
+        </div>
+
+        <!-- Dashboard / Panels -->
+        <div id="panel-dashboard">
+          <!-- inventory overview + table (as before) -->
+        </div>
+
+        <div id="panel-inventory" class="hidden">
+          <!-- duplicate of inventory view for full page inventory (cards + table) -->
+          <div class="panel">
+            <h3>Inventory Overview</h3>
+            <div id="inventoryCardsFull" class="inventory-cards"></div>
+            <div style="overflow:auto;">
+              <table id="inventoryTableFull">
+                <thead><tr><th>Title</th><th>Genre</th><th>Price</th><th>Qty</th><th>Sales</th><th>Status</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-customers" class="hidden">
+          <div class="panel">
+            <h3>Customers</h3>
+            <div id="customersList"></div>
+          </div>
+        </div>
+
+        <div id="panel-employees" class="hidden">
+          <div class="panel">
+            <h3>Employees</h3>
+            <div id="employeesList"></div>
+          </div>
+        </div>
+
+        <!-- Inventory panel -->
+        <section class="panel" aria-label="Inventory">
+          <h3>Inventory</h3>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+            <input id="filterTxt" type="search" placeholder="Filter title or genre" style="flex:1;padding:8px;border-radius:10px;border:1px solid rgba(0,0,0,0.06)">
+            <button id="clearFilter" class="btn secondary">Clear</button>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
+            <div style="flex:1">
+              <div style="font-size:13px;color:var(--muted)">Sales chart</div>
+              <canvas id="salesChart" width="400" height="80" style="width:100%;height:80px;border-radius:8px;background:transparent"></canvas>
+            </div>
+            <div style="width:220px">
+              <div style="font-size:13px;color:var(--muted)">Steps progress</div>
+              <div class="progress"><i id="progressBar"></i></div>
+            </div>
+          </div>
+          <div class="inventory-cards" id="inventoryCards" aria-hidden="false">
+            <!-- inventory overview cards injected here -->
+          </div>
+          <div style="overflow:auto;">
+            <table id="inventoryTable" aria-live="polite">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                      <th>Genre</th>
+                      <th>Price</th>
+                      <th>Qty</th>
+                      <th>Sales</th>
+                      <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- rows injected by JS -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <!-- Right column: logs and controls -->
+      <aside class="sidebar" aria-label="Logs and controls">
+        <div class="panel">
+          <h3>Controls</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <label style="display:flex;flex-direction:column;font-size:13px">
+              Speed
+              <input id="speed" type="range" min="200" max="2000" value="800">
+            </label>
+            <label style="display:flex;flex-direction:column;font-size:13px">
+              Buy probability
+              <input id="buyProb" type="range" min="0" max="100" value="60">
+            </label>
+
+            <!-- New controls: numbers of entities and steps -->
+            <label style="display:flex;flex-direction:column;font-size:13px">
+              Books
+              <input id="numBooks" type="number" min="1" max="200" value="3">
+            </label>
+            <label style="display:flex;flex-direction:column;font-size:13px">
+              Customers
+              <input id="numCustomers" type="number" min="1" max="200" value="4">
+            </label>
+            <label style="display:flex;flex-direction:column;font-size:13px">
+              Employees
+              <input id="numEmployees" type="number" min="1" max="50" value="1">
+            </label>
+            <label style="display:flex;flex-direction:column;font-size:13px">
+              Steps (0 = continuous)
+              <input id="numSteps" type="number" min="0" max="100000" value="20">
+            </label>
+
+            <button id="applyBtn" class="btn secondary" title="Apply counts">Apply</button>
+            <button id="demoBtn" class="btn" title="Auto-run demo">Auto Demo</button>
+            <label style="display:flex;flex-direction:column;font-size:13px">
+              Auto restock
+              <input id="autoRestock" type="checkbox" checked>
+            </label>
+            <label style="display:flex;flex-direction:column;font-size:13px">
+              Restock amount
+              <input id="restockAmount" type="number" min="1" max="100" value="5">
+            </label>
+            <button id="exportCsv" class="btn secondary">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Simulation Log</h3>
+          <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
+            <button id="clearLog" class="btn secondary">Clear Logs</button>
+            <button id="downloadLog" class="btn">Download Logs</button>
+          </div>
+          <div id="log" class="log" role="log" aria-live="polite">
+            <!-- log entries injected here -->
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Connect</h3>
+          <div style="font-size:13px;color:var(--muted)">Backend connection: <code id="backendStatus">disconnected</code></div>
+          <div style="margin-top:8px">
+            <button id="connectBtn" class="btn secondary">Connect (stub)</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Book detail modal -->
+    <div id="modal" style="display:none;position:fixed;inset:0;align-items:center;justify-content:center;background:rgba(2,6,23,0.4);z-index:9999">
+      <div style="background:var(--card);padding:18px;border-radius:12px;min-width:320px;max-width:720px;margin:auto;box-shadow:var(--shadow)">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3 id="modalTitle" style="margin:0">Book details</h3>
+          <button id="closeModal" class="btn secondary">Close</button>
+        </div>
+        <div id="modalBody" style="margin-top:12px;font-size:14px;color:var(--muted)"></div>
+        <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
+          <button id="modalRestock" class="btn">Restock</button>
+          <button id="modalClose" class="btn secondary">Close</button>
+        </div>
+      </div>
+    </div>
+
+  <!-- Toast notifications removed: logs will show full history in the Simulation Log panel -->
+
+    <script>
+      /************************************************************************
+       * Dashboard JavaScript
+       * - Simple in-memory model representing books, inventory, customers, employees
+       * - Message bus simulates purchase/restock/notify messages
+       * - Start/Pause controls drive a timer to emit random events (mock simulation)
+       * - Designed so the UI can be connected to a JSON-backend later
+       ************************************************************************/
+
+      // ----- App state -----
+      const App = {
+        running: false,
+        timer: null,
+        interval: 800, // ms between simulation ticks (adjusted by speed slider)
+        buyProb: 0.6,
+        totalSales: 0,
+        books: [], // {id,title,genre,price,qty}
+        customers: [],
+        employees: [],
+      };
+
+      // ----- Seed data (same structure as the Python simulation) -----
+      function seedData(counts){
+        // counts: {books, customers, employees}
+        const nb = counts?.books || parseInt(el('numBooks').value,10) || 3;
+        const nc = counts?.customers || parseInt(el('numCustomers').value,10) || 4;
+        const ne = counts?.employees || parseInt(el('numEmployees').value,10) || 1;
+
+        // generate books with simple titles and varying quantities/prices
+        App.books = [];
+        for(let i=1;i<=nb;i++){
+          App.books.push({
+            id:`Book_${i}`,
+            title:`Book ${i}`,
+            genre:['Fantasy','Programming','Mystery','Romance','Sci-Fi'][i%5],
+            price: (8 + (i*3.7)) ,
+            qty: Math.max(1, Math.floor(Math.random()*12))
+          });
+        }
+
+  App.customers = [];
+  for(let i=1;i<=nc;i++) App.customers.push({id:'C'+i, name:'Customer '+i, purchases:0});
+
+  App.employees = [];
+  for(let i=1;i<=ne;i++) App.employees.push({id:'E'+i, name:'Employee '+i, handled:0});
+
+        App.totalSales = 0;
+        App.salesHistory = [];
+        // per-book sales counter
+        App.books.forEach(b=> b.sales = 0);
+        App.stepCount = 0;
+        App.maxSteps = parseInt(el('numSteps').value,10) || 0; // 0 means run until paused
+      }
+
+      // ----- DOM helpers -----
+      const el = id => document.getElementById(id);
+      const logEl = el('log');
+  const salesCanvas = document.getElementById('salesChart');
+  const salesCtx = salesCanvas?.getContext ? salesCanvas.getContext('2d') : null;
+  const progressBar = el('progressBar');
+
+      function renderStats(){
+        el('statBooks').textContent = App.books.length;
+        el('statCustomers').textContent = App.customers.length;
+        el('statEmployees').textContent = App.employees.length;
+        el('statSales').textContent = App.totalSales;
+      }
+
+      function renderCustomers(){
+        const root = el('customersList'); root.innerHTML = '';
+        App.customers.forEach(c=>{
+          const d = document.createElement('div'); d.className='card'; d.style.marginBottom='8px';
+          d.innerHTML = `<div style="display:flex;justify-content:space-between"><div><div style='font-weight:700'>${escapeHtml(c.name)}</div><div class='meta'>${c.id}</div></div><div style='text-align:right'><div style='font-weight:700'>${c.purchases}</div><div class='meta'>purchases</div></div></div>`;
+          root.appendChild(d);
+        });
+      }
+
+      function renderEmployees(){
+        const root = el('employeesList'); root.innerHTML = '';
+        App.employees.forEach(e=>{
+          const d = document.createElement('div'); d.className='card'; d.style.marginBottom='8px';
+          d.innerHTML = `<div style="display:flex;justify-content:space-between"><div><div style='font-weight:700'>${escapeHtml(e.name)}</div><div class='meta'>${e.id}</div></div><div style='text-align:right'><div style='font-weight:700'>${e.handled}</div><div class='meta'>actions</div></div></div>`;
+          root.appendChild(d);
+        });
+      }
+
+      function renderInventory(){
+        const tbody = document.querySelector('#inventoryTable tbody');
+        tbody.innerHTML = '';
+        // render overview cards
+        const cardsRoot = el('inventoryCards');
+        cardsRoot.innerHTML = '';
+        const filter = (el('filterTxt')?.value || '').toLowerCase().trim();
+        const filtered = App.books.filter(b=>{
+          if(!filter) return true;
+          return b.title.toLowerCase().includes(filter) || b.genre.toLowerCase().includes(filter);
+        });
+
+        App.books.forEach(b=>{
+          if(!filtered.includes(b)) return;
+          // card
+          const card = document.createElement('div'); card.className = 'inventory-card';
+          card.innerHTML = `<div class="title">${escapeHtml(b.title)}</div><div class="meta">${escapeHtml(b.genre)} • $${b.price.toFixed(2)}</div><div style="display:flex;justify-content:space-between;align-items:center"><div class="qty">Qty: ${b.qty}</div><div class="meta">Sales: ${b.sales||0}</div></div>`;
+          card.addEventListener('click', ()=> showModal(b));
+          cardsRoot.appendChild(card);
+
+          // table row
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td style="font-weight:600">${escapeHtml(b.title)}</td>
+            <td>${escapeHtml(b.genre)}</td>
+            <td>$${b.price.toFixed(2)}</td>
+            <td>${b.qty}</td>
+            <td>${b.sales || 0}</td>
+            <td>${b.qty <= 2 ? '<span class="status-low">Low</span>' : '<span class="status-ok">OK</span>'}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+        drawSalesChart();
+      }
+
+      // ----- Sales chart (very simple, no libs) -----
+      function drawSalesChart(){
+        if(!salesCtx) return;
+        const w = salesCanvas.width; const h = salesCanvas.height;
+        salesCtx.clearRect(0,0,w,h);
+        // prepare simple history from App.salesHistory
+        const hist = App.salesHistory || [];
+        const maxv = Math.max(5, ...(hist));
+        salesCtx.lineWidth = 2;
+        // draw filled gradient
+        const grad = salesCtx.createLinearGradient(0,0,0,h);
+        grad.addColorStop(0, 'rgba(108,142,245,0.28)');
+        grad.addColorStop(1, 'rgba(108,142,245,0.02)');
+        salesCtx.fillStyle = grad;
+        salesCtx.beginPath();
+        hist.forEach((v,i)=>{
+          const x = (i/(Math.max(1,hist.length-1))) * w;
+          const y = h - (v/maxv)*h;
+          if(i===0) salesCtx.moveTo(x,y); else salesCtx.lineTo(x,y);
+        });
+        salesCtx.lineTo(w,h); salesCtx.lineTo(0,h); salesCtx.closePath();
+        salesCtx.fill();
+        // draw line
+        salesCtx.strokeStyle = 'rgba(60,80,200,0.9)';
+        salesCtx.beginPath();
+        hist.forEach((v,i)=>{
+          const x = (i/(Math.max(1,hist.length-1))) * w;
+          const y = h - (v/maxv)*h;
+          if(i===0) salesCtx.moveTo(x,y); else salesCtx.lineTo(x,y);
+        });
+        salesCtx.stroke();
+      }
+
+      function escapeHtml(str){
+        return String(str).replace(/[&<>"']/g, s=>({
+          '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"
+        }[s]));
+      }
+
+      // ----- Logging -----
+      function pushLog(text, type='info'){
+        // save logs in history
+        App.logStore = App.logStore || [];
+        App.logStore.unshift({ts:Date.now(), text, type});
+        // keep history trimmed
+        if(App.logStore.length>200) App.logStore.length = 200;
+        // render the full log history in the log panel (newest first)
+        const div = document.createElement('div');
+        div.className = `log-entry ${type}`;
+        div.textContent = text;
+        // prepend newest entry
+        if(logEl.firstChild) logEl.insertBefore(div, logEl.firstChild); else logEl.appendChild(div);
+        // trim DOM nodes to match history cap
+        while(logEl.childElementCount > 200) logEl.removeChild(logEl.lastChild);
+      }
+
+      // showToast removed: using Simulation Log panel as single source of truth
+
+      // ----- Message bus & event handlers (mock) -----
+      function purchaseBook(customer){
+        // choose a random book
+        const b = App.books[Math.floor(Math.random()*App.books.length)];
+        if(!b) return;
+        if(b.qty <= 0){
+          pushLog(`${customer.name || customer} tried to buy ${b.title} but it's out of stock.`, 'warn');
+          return false;
+        }
+        b.qty -= 1;
+  App.totalSales += 1;
+  if(typeof b.sales === 'number') b.sales += 1;
+        renderInventory(); renderStats();
+        // increment customer purchase counter
+        if(customer && customer.purchases !== undefined) customer.purchases += 1;
+        renderCustomers();
+        pushLog(`${customer.name || customer} purchased ${b.title}.`, 'success');
+
+        // if low stock, notify employees and auto-restock (mock)
+        if(b.qty < 2){
+          pushLog(`Low stock alert for ${b.title} (qty=${b.qty}). Notifying employees...`, 'warn');
+          // employee restocks after a slight delay
+          setTimeout(()=>restockBook(b.id, 5), App.interval/2);
+        }
+        return true;
+      }
+
+      function restockBook(bookId, amount=5){
+        const b = App.books.find(x=>x.id===bookId);
+        if(!b) return;
+        b.qty += amount;
+        // attribute to a random employee for now
+        const emp = App.employees[Math.floor(Math.random()*App.employees.length)];
+        if(emp) emp.handled = (emp.handled || 0) + 1;
+        renderEmployees();
+        pushLog(`${emp ? emp.name : 'Employee'} restocked ${b.title} by ${amount}. New qty: ${b.qty}`, 'info');
+        renderInventory(); renderStats();
+      }
+
+      // CSV export of inventory
+      function exportCsv(){
+        const rows = [['id','title','genre','price','qty']];
+        App.books.forEach(b=> rows.push([b.id,b.title,b.genre,b.price,b.qty]));
+        const csv = rows.map(r=> r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], {type:'text/csv'});
+        const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='inventory.csv'; a.click(); URL.revokeObjectURL(url);
+      }
+
+      // export sales summary
+      function exportSales(){
+        const rows = [['title','sales','price','revenue']];
+        App.books.forEach(b=> rows.push([b.title, b.sales || 0, b.price, ((b.sales||0)*b.price).toFixed(2)]));
+        const csv = rows.map(r=> r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], {type:'text/csv'});
+        const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='sales_summary.csv'; a.click(); URL.revokeObjectURL(url);
+      }
+
+      // Sorting
+      let currentSort = {col:null,dir:1};
+      function sortInventory(col){
+        if(currentSort.col===col) currentSort.dir *= -1; else { currentSort.col=col; currentSort.dir=1; }
+        App.books.sort((a,b)=>{
+          let av=a[col], bv=b[col];
+          if(typeof av==='string') av=av.toLowerCase(); if(typeof bv==='string') bv=bv.toLowerCase();
+          if(av<bv) return -1*currentSort.dir; if(av>bv) return 1*currentSort.dir; return 0;
+        });
+        renderInventory();
+      }
+
+      // Modal
+      function showModal(book){
+        el('modalTitle').textContent = book.title;
+        el('modalBody').innerHTML = `<div style="font-weight:600">Genre:</div><div>${escapeHtml(book.genre)}</div>
+          <div style="font-weight:600;margin-top:8px">Price:</div><div>$${book.price.toFixed(2)}</div>
+          <div style="font-weight:600;margin-top:8px">Quantity:</div><div>${book.qty}</div>
+        `;
+        document.getElementById('modal').style.display = 'flex';
+      }
+      function closeModal(){ document.getElementById('modal').style.display = 'none'; }
+
+      // ----- log utilities -----
+      function clearLogs(){
+        logEl.innerHTML = '';
+        App.logStore = [];
+      }
+      function downloadLogs(){
+        const data = (App.logStore || []).slice().reverse().map(x=>`${new Date(x.ts).toISOString()}\t${x.type}\t${x.text}`).join('\n');
+        const blob = new Blob([data], {type:'text/plain'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'simulation_logs.txt'; a.click(); URL.revokeObjectURL(url);
+      }
+
+      // ----- Simulation loop -----
+      function tick(){
+        // simulate a random customer action
+        if(Math.random() < App.buyProb){
+          const cust = App.customers[Math.floor(Math.random()*App.customers.length)];
+          purchaseBook(cust);
+          // record sales history for chart
+          App.salesHistory = App.salesHistory || [];
+          App.salesHistory.push(App.totalSales);
+          if(App.salesHistory.length>40) App.salesHistory.shift();
+          updateProgress();
+        } else {
+          // idle or browse
+          const cust = App.customers[Math.floor(Math.random()*App.customers.length)];
+          pushLog(`${cust} is browsing...`, 'info');
+          updateProgress();
+        }
+      }
+
+      function startSimulation(){
+        if(App.running) return;
+        App.running = true;
+        el('startBtn').textContent = 'Running';
+        try{ el('pauseBtn').disabled = false; }catch(e){}
+        App.interval = parseInt(el('speed').value,10);
+        App.buyProb = parseInt(el('buyProb').value,10)/100;
+        App.timer = setInterval(()=>{
+          tick();
+          App.stepCount += 1;
+          const max = App.maxSteps || 0;
+          if(max>0){
+            const pct = Math.min(100, Math.round((App.stepCount/max)*100));
+            progressBar.style.width = pct + '%';
+            if(App.stepCount >= max){
+              pauseSimulation();
+              pushLog(`Reached ${max} steps — simulation stopped`, 'info');
+            }
+          }
+        }, App.interval);
+        pushLog('Simulation started', 'info');
+      }
+
+      function updateProgress(){
+        // update tiny progress visualization if maxSteps > 0
+        const max = App.maxSteps || 0;
+        if(max>0){
+          const pct = Math.min(100, Math.round((App.stepCount/max)*100));
+          progressBar.style.width = pct + '%';
+        }
+        drawSalesChart();
+      }
+
+      function pauseSimulation(){
+        if(!App.running) return;
+        App.running = false;
+        el('startBtn').textContent = 'Start';
+        clearInterval(App.timer);
+        try{ el('pauseBtn').disabled = true; }catch(e){}
+        pushLog('Simulation paused', 'info');
+      }
+
+      // ----- Theme toggle -----
+      (function setupTheme(){
+        const root = document.documentElement;
+        const btn = el('themeToggle');
+        const icon = el('themeIcon');
+        // restore theme from prefers-color-scheme or saved preference
+        const saved = localStorage.getItem('bs_theme');
+        if(saved) root.setAttribute('data-theme', saved);
+        else if(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) root.setAttribute('data-theme','dark');
+
+        function update(){
+          const isDark = root.getAttribute('data-theme') === 'dark';
+          btn.setAttribute('aria-pressed', String(isDark));
+          icon.textContent = isDark ? '🌙' : '🌞';
+          btn.querySelector('span:last-child').textContent = isDark ? 'Dark' : 'Light';
+        }
+        update();
+
+        btn.addEventListener('click', ()=>{
+          const cur = root.getAttribute('data-theme');
+          const next = cur === 'dark' ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          localStorage.setItem('bs_theme', next);
+          update();
+        });
+      })();
+
+      // Live clock
+      function startClock(){
+        const elc = el('liveClock');
+        function tickClock(){
+          const d = new Date();
+          elc.textContent = d.toLocaleString();
+        }
+        tickClock();
+        setInterval(tickClock, 1000);
+      }
+
+      // ----- UI wiring -----
+      document.addEventListener('DOMContentLoaded', ()=>{
+        // initial seed from inputs
+        seedData(); renderInventory(); renderStats();
+        startClock();
+
+        // Robust start/pause wiring with error handling
+        const startBtnEl = el('startBtn');
+        const pauseBtnEl = el('pauseBtn');
+        startBtnEl.addEventListener('click', ()=>{
+          try{
+            pushLog('Start button clicked', 'info');
+            if(!App.running) {
+              startSimulation();
+              pauseBtnEl.disabled = false;
+            } else {
+              pauseSimulation();
+            }
+          }catch(err){
+            pushLog('Error in start handler: '+(err && err.message ? err.message : String(err)), 'warn');
+            console.error(err);
+          }
+        });
+        el('pauseBtn').addEventListener('click', pauseSimulation);
+        el('speed').addEventListener('input', e=>{
+          App.interval = parseInt(e.target.value,10);
+          if(App.running){ clearInterval(App.timer); App.timer = setInterval(tick, App.interval); }
+        });
+        el('buyProb').addEventListener('input', e=>{ App.buyProb = parseInt(e.target.value,10)/100; });
+
+        el('applyBtn').addEventListener('click', ()=>{
+          pauseSimulation();
+          seedData(); renderInventory(); renderStats();
+          App.salesHistory = [];
+          App.stepCount = 0; progressBar.style.width = '0%';
+          pushLog('Applied configuration and reseeded data', 'info');
+        });
+
+        el('filterTxt').addEventListener('input', ()=>renderInventory());
+        el('clearFilter').addEventListener('click', ()=>{ el('filterTxt').value=''; renderInventory(); });
+
+        el('clearLog').addEventListener('click', ()=>{ clearLogs(); pushLog('Logs cleared', 'info'); });
+        el('downloadLog').addEventListener('click', ()=>downloadLogs());
+
+        el('demoBtn').addEventListener('click', ()=>{
+          // auto demo: apply a preset and run for 50 steps
+          pauseSimulation();
+          el('numBooks').value = 8; el('numCustomers').value = 12; el('numEmployees').value = 2; el('numSteps').value = 50;
+          el('buyProb').value = 70; el('speed').value = 400;
+          seedData(); renderInventory(); renderStats();
+          App.salesHistory = [];
+          startSimulation();
+        });
+
+        el('connectBtn').addEventListener('click', ()=>{
+          // placeholder: show how backend would be connected
+          el('backendStatus').textContent = 'connected (stub)';
+          pushLog('Connected to backend (stub). Real-time updates would appear here.', 'info');
+        });
+
+        // table header sorting
+        document.querySelectorAll('#inventoryTable thead th').forEach((th, idx)=>{
+          const mapping = ['title','genre','price','qty',null][idx];
+          if(mapping){ th.style.cursor='pointer'; th.addEventListener('click', ()=>sortInventory(mapping)); }
+        });
+
+        // tab switching
+        document.querySelectorAll('.tab').forEach(tb=> tb.addEventListener('click', e=>{
+          document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+          e.currentTarget.classList.add('active');
+          const tab = e.currentTarget.getAttribute('data-tab');
+          document.querySelectorAll('[id^="panel-"]').forEach(p=>p.classList.add('hidden'));
+          const panel = el('panel-'+tab);
+          if(panel) panel.classList.remove('hidden');
+          // render panels on show
+          if(tab==='inventory'){ renderInventoryFull(); }
+          if(tab==='customers'){ renderCustomers(); }
+          if(tab==='employees'){ renderEmployees(); }
+        }));
+
+        // initial render for full panels
+        renderInventoryFull = function(){
+          // re-use existing inventory data to render full page
+          const cardsRoot = el('inventoryCardsFull'); cardsRoot.innerHTML = '';
+          const tbody = document.querySelector('#inventoryTableFull tbody'); tbody.innerHTML = '';
+          App.books.forEach(b=>{
+            const card = document.createElement('div'); card.className='inventory-card';
+            card.innerHTML = `<div class="title">${escapeHtml(b.title)}</div><div class="meta">${escapeHtml(b.genre)} • $${b.price.toFixed(2)}</div><div style="display:flex;justify-content:space-between;align-items:center"><div class="qty">Qty: ${b.qty}</div><div class="meta">Sales: ${b.sales||0}</div></div>`;
+            card.addEventListener('click', ()=> showModal(b));
+            cardsRoot.appendChild(card);
+            const tr = document.createElement('tr'); tr.innerHTML = `<td style="font-weight:600">${escapeHtml(b.title)}</td><td>${escapeHtml(b.genre)}</td><td>$${b.price.toFixed(2)}</td><td>${b.qty}</td><td>${b.sales||0}</td><td>${b.qty <= 2 ? '<span class="status-low">Low</span>' : '<span class="status-ok">OK</span>'}</td>`;
+            tbody.appendChild(tr);
+          });
+        };
+
+        // ensure customers and employees panels render initially
+        renderCustomers(); renderEmployees();
+
+        // row click -> show details & manual restock
+        document.querySelector('#inventoryTable tbody').addEventListener('click', e=>{
+          const tr = e.target.closest('tr'); if(!tr) return;
+          const title = tr.querySelector('td').textContent;
+          const book = App.books.find(b=>b.title===title);
+          if(book) showModal(book);
+        });
+
+        el('closeModal').addEventListener('click', closeModal);
+        el('exportCsv').addEventListener('click', exportCsv);
+        el('autoRestock').addEventListener('change', ()=>{});
+        el('restockAmount').addEventListener('change', ()=>{});
+
+        // integrate auto-restock into restock trigger
+        const oldRestock = restockBook;
+        restockBook = function(bookId, amount){
+          const auto = el('autoRestock').checked;
+          const amt = parseInt(el('restockAmount').value,10) || amount || 5;
+          oldRestock(bookId, amt);
+          if(!auto){ pushLog('Auto restock disabled; manual restock performed.', 'info'); }
+        };
+        // speed presets
+        const presetFast = document.createElement('button'); presetFast.className='btn secondary'; presetFast.textContent='Fast';
+        presetFast.addEventListener('click', ()=>{ el('speed').value=300; App.interval=300; if(App.running){ clearInterval(App.timer); App.timer=setInterval(tick,App.interval);} });
+        const presetSlow = document.createElement('button'); presetSlow.className='btn secondary'; presetSlow.textContent='Slow';
+        presetSlow.addEventListener('click', ()=>{ el('speed').value=1200; App.interval=1200; if(App.running){ clearInterval(App.timer); App.timer=setInterval(tick,App.interval);} });
+        document.querySelector('.controls').appendChild(presetFast); document.querySelector('.controls').appendChild(presetSlow);
+
+        // export sales summary
+        const salesExportBtn = document.createElement('button'); salesExportBtn.className='btn secondary'; salesExportBtn.textContent='Export Sales';
+        salesExportBtn.addEventListener('click', exportSales);
+        document.querySelector('.controls').appendChild(salesExportBtn);
+
+        // wire exportCsv
+        el('exportCsv').addEventListener('click', exportCsv);
+
+        // wire modal restock
+        el('modalRestock').addEventListener('click', ()=>{
+          const title = el('modalTitle').textContent;
+          const book = App.books.find(b=>b.title===title);
+          if(book){ restockBook(book.id, parseInt(el('restockAmount').value,10) || 5); closeModal(); }
+        });
+        el('modalClose').addEventListener('click', closeModal);
+
+        // WebSocket stub (placeholder)
+        const params = new URLSearchParams(location.search);
+        if(params.get('auto')==='1'){ el('demoBtn').click(); }
+      });
+    </script>
+  </body>
+</html>
